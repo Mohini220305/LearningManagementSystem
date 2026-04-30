@@ -299,41 +299,148 @@ public class StudentDashboard extends JFrame {
     }
 
     private void showSubmitDialog(int assignmentId, String title) {
-        JTextArea answerArea = new JTextArea(8, 35);
+        // Build a proper JDialog so we can have a file chooser button
+        JDialog dialog = new JDialog(this, "Submit Assignment: " + title, true);
+        dialog.setSize(500, 380);
+        dialog.setLocationRelativeTo(this);
+        dialog.setLayout(new BorderLayout(5, 5));
+
+        // Check for existing submission
+        Submission existing = assignmentDAO.getStudentSubmission(assignmentId, currentUser.getUserId());
+
+        // Answer text area
+        JTextArea answerArea = new JTextArea(6, 35);
         answerArea.setLineWrap(true);
         answerArea.setWrapStyleWord(true);
         answerArea.setFont(new Font("Arial", Font.PLAIN, 13));
-
-        // if already submitted, show previous answer
-        Submission existing = assignmentDAO.getStudentSubmission(assignmentId, currentUser.getUserId());
-        if (existing != null) {
+        if (existing != null && existing.getContent() != null) {
             answerArea.setText(existing.getContent());
         }
 
-        JPanel form = new JPanel(new BorderLayout(5, 5));
-        form.add(new JLabel("Your answer for: " + title), BorderLayout.NORTH);
-        form.add(new JScrollPane(answerArea), BorderLayout.CENTER);
+        // File chooser section
+        final java.io.File[] selectedFile = {null};
+        JLabel fileLabel = new JLabel("No file selected");
+        fileLabel.setFont(new Font("Arial", Font.ITALIC, 11));
+        fileLabel.setForeground(Color.GRAY);
 
-        int res = JOptionPane.showConfirmDialog(this, form,
-            existing != null ? "Update Submission" : "Submit Assignment",
-            JOptionPane.OK_CANCEL_OPTION);
-
-        if (res == JOptionPane.OK_OPTION) {
-            if (answerArea.getText().trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please write your answer first.");
-                return;
-            }
-            Submission s = new Submission();
-            s.setAssignmentId(assignmentId);
-            s.setStudentId(currentUser.getUserId());
-            s.setContent(answerArea.getText().trim());
-
-            if (assignmentDAO.submitAssignment(s)) {
-                JOptionPane.showMessageDialog(this, "Assignment submitted successfully!");
-            } else {
-                JOptionPane.showMessageDialog(this, "Submission failed. Please try again.");
-            }
+        // Show previously attached file if exists
+        if (existing != null && existing.getFileName() != null) {
+            fileLabel.setText("Previously attached: " + existing.getFileName());
+            fileLabel.setForeground(new Color(30, 78, 121));
         }
+
+        JButton chooseFileBtn = new JButton("Attach PDF");
+        chooseFileBtn.setBackground(new Color(46, 117, 182));
+        chooseFileBtn.setForeground(Color.WHITE);
+        chooseFileBtn.setFocusPainted(false);
+        chooseFileBtn.setFont(new Font("Arial", Font.PLAIN, 11));
+
+        JButton clearFileBtn = new JButton("Remove File");
+        clearFileBtn.setFocusPainted(false);
+        clearFileBtn.setFont(new Font("Arial", Font.PLAIN, 11));
+
+        chooseFileBtn.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                JFileChooser chooser = new JFileChooser();
+                // PDF files only
+                chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PDF Files (*.pdf)", "pdf"));
+                chooser.setAcceptAllFileFilterUsed(false);
+                chooser.setDialogTitle("Select PDF File to Attach");
+                int result = chooser.showOpenDialog(dialog);
+                if (result == JFileChooser.APPROVE_OPTION) {
+                    java.io.File file = chooser.getSelectedFile();
+                    // Double-check extension
+                    if (!file.getName().toLowerCase().endsWith(".pdf")) {
+                        JOptionPane.showMessageDialog(dialog, "Only PDF files are allowed.");
+                        return;
+                    }
+                    selectedFile[0] = file;
+                    fileLabel.setText("Attached: " + file.getName());
+                    fileLabel.setForeground(new Color(39, 174, 96));
+                }
+            }
+        });
+
+        clearFileBtn.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                selectedFile[0] = null;
+                fileLabel.setText("No file selected");
+                fileLabel.setForeground(Color.GRAY);
+            }
+        });
+
+        // Layout
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+        JLabel titleLabel = new JLabel("Your answer for: " + title);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        topPanel.add(titleLabel, BorderLayout.NORTH);
+        topPanel.add(new JScrollPane(answerArea), BorderLayout.CENTER);
+
+        JPanel filePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        filePanel.setBorder(BorderFactory.createTitledBorder("Attach File (optional — PDF only)"));
+        filePanel.add(chooseFileBtn);
+        filePanel.add(clearFileBtn);
+        filePanel.add(fileLabel);
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
+        JButton submitBtn2 = new JButton(existing != null ? "Update Submission" : "Submit");
+        submitBtn2.setBackground(new Color(39, 174, 96));
+        submitBtn2.setForeground(Color.WHITE);
+        submitBtn2.setFocusPainted(false);
+        submitBtn2.setFont(new Font("Arial", Font.BOLD, 12));
+        JButton cancelBtn = new JButton("Cancel");
+        cancelBtn.setFocusPainted(false);
+        btnPanel.add(cancelBtn);
+        btnPanel.add(submitBtn2);
+
+        dialog.add(topPanel, BorderLayout.CENTER);
+        dialog.add(filePanel, BorderLayout.SOUTH);
+
+        JPanel southWrapper = new JPanel(new BorderLayout());
+        southWrapper.add(filePanel, BorderLayout.CENTER);
+        southWrapper.add(btnPanel, BorderLayout.SOUTH);
+        dialog.add(southWrapper, BorderLayout.SOUTH);
+
+        cancelBtn.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) { dialog.dispose(); }
+        });
+
+        submitBtn2.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                String answer = answerArea.getText().trim();
+                // Either written answer or file is required
+                if (answer.isEmpty() && selectedFile[0] == null
+                        && (existing == null || existing.getFileName() == null)) {
+                    JOptionPane.showMessageDialog(dialog, "Please write an answer or attach a PDF file.");
+                    return;
+                }
+                Submission s = new Submission();
+                s.setAssignmentId(assignmentId);
+                s.setStudentId(currentUser.getUserId());
+                s.setContent(answer);
+
+                // Handle file attachment
+                if (selectedFile[0] != null) {
+                    s.setFilePath(selectedFile[0].getAbsolutePath());
+                    s.setFileName(selectedFile[0].getName());
+                } else if (existing != null) {
+                    // Keep old file if not changed
+                    s.setFilePath(existing.getFilePath());
+                    s.setFileName(existing.getFileName());
+                }
+
+                if (assignmentDAO.submitAssignment(s)) {
+                    String fileMsg = s.getFileName() != null ? "\nFile attached: " + s.getFileName() : "";
+                    JOptionPane.showMessageDialog(dialog, "Assignment submitted successfully!" + fileMsg);
+                    dialog.dispose();
+                } else {
+                    JOptionPane.showMessageDialog(dialog, "Submission failed. Please try again.");
+                }
+            }
+        });
+
+        dialog.setVisible(true);
     }
 
     // ── Quizzes Tab ───────────────────────────────────────────

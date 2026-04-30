@@ -306,7 +306,7 @@ public class TeacherDashboard extends JFrame {
         JLabel subLabel = new JLabel("Submissions for selected assignment:");
         subLabel.setFont(new Font("Arial", Font.BOLD, 12));
 
-        String[] sCols = {"Student", "Answer (Preview)", "Submitted At", "Marks", "Status"};
+        String[] sCols = {"Student", "Answer (Preview)", "Attached File", "Submitted At", "Marks", "Status"};
         submissionModel = new DefaultTableModel(sCols, 0) {
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -333,6 +333,12 @@ public class TeacherDashboard extends JFrame {
         viewSubsBtn.setForeground(Color.WHITE);
         viewSubsBtn.setFocusPainted(false);
 
+        // Open attached PDF file
+        JButton openFileBtn = new JButton("Open Attached File");
+        openFileBtn.setBackground(new Color(100, 60, 160));
+        openFileBtn.setForeground(Color.WHITE);
+        openFileBtn.setFocusPainted(false);
+
         JButton gradeBtn = new JButton("Grade Selected Submission");
         gradeBtn.setBackground(new Color(243, 156, 18));
         gradeBtn.setForeground(Color.WHITE);
@@ -345,6 +351,7 @@ public class TeacherDashboard extends JFrame {
 
         btnPanel.add(addBtn);
         btnPanel.add(viewSubsBtn);
+        btnPanel.add(openFileBtn);
         btnPanel.add(gradeBtn);
         btnPanel.add(deleteBtn);
         panel.add(btnPanel, BorderLayout.SOUTH);
@@ -398,7 +405,39 @@ public class TeacherDashboard extends JFrame {
                 for (Submission s : currentSubs[0]) {
                     String preview = s.getContent() != null && s.getContent().length() > 40
                         ? s.getContent().substring(0, 40) + "..." : s.getContent();
-                    submissionModel.addRow(new Object[]{s.getStudentName(), preview, s.getSubmittedAt(), s.getGradeDisplay(), s.isGraded() ? "Graded" : "Pending"});
+                    String fileDisplay = s.hasFile() ? s.getFileName() : "None";
+                    submissionModel.addRow(new Object[]{
+                        s.getStudentName(), preview, fileDisplay,
+                        s.getSubmittedAt(), s.getGradeDisplay(), s.isGraded() ? "Graded" : "Pending"
+                    });
+                }
+            }
+        });
+
+        // Open the attached PDF file in the system default viewer
+        openFileBtn.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                int sRow = subTable.getSelectedRow();
+                if (sRow == -1) { JOptionPane.showMessageDialog(TeacherDashboard.this, "Select a submission first."); return; }
+                if (sRow >= currentSubs[0].size()) return;
+                Submission sub = currentSubs[0].get(sRow);
+                if (!sub.hasFile()) {
+                    JOptionPane.showMessageDialog(TeacherDashboard.this, "This submission has no attached file.");
+                    return;
+                }
+                java.io.File file = new java.io.File(sub.getFilePath());
+                if (!file.exists()) {
+                    JOptionPane.showMessageDialog(TeacherDashboard.this,
+                        "File not found at: " + sub.getFilePath() +
+                        "\nThe file may have been moved or deleted.", "File Not Found", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                try {
+                    java.awt.Desktop.getDesktop().open(file);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(TeacherDashboard.this,
+                        "Cannot open file. Make sure a PDF viewer is installed.\n" + ex.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
                 }
             }
         });

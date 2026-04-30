@@ -7,22 +7,6 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * CourseDAO
- * All database operations for courses and enrollments.
- *
- * Methods:
- *   createCourse(course)              → boolean
- *   getAllCourses()                    → List<Course>
- *   getCoursesByTeacher(teacherId)    → List<Course>
- *   getCoursesByStudent(studentId)    → List<Course>  (enrolled)
- *   getCourseById(courseId)           → Course or null
- *   updateCourse(course)              → boolean
- *   deleteCourse(courseId)            → boolean
- *   enrollStudent(studentId, courseId)→ boolean
- *   unenrollStudent(studentId, courseId) → boolean
- *   isEnrolled(studentId, courseId)   → boolean
- */
 public class CourseDAO {
 
     private final Connection conn;
@@ -31,7 +15,6 @@ public class CourseDAO {
         this.conn = DatabaseManager.getInstance().getConnection();
     }
 
-    /** Creates a new course. Returns true on success. */
     public boolean createCourse(Course course) {
         String sql = "INSERT INTO courses (title, description, teacher_id) VALUES (?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -46,7 +29,6 @@ public class CourseDAO {
         }
     }
 
-    /** Returns all courses with teacher name joined */
     public List<Course> getAllCourses() {
         String sql = """
             SELECT c.*, u.name AS teacher_name
@@ -57,7 +39,6 @@ public class CourseDAO {
         return queryCourses(sql);
     }
 
-    /** Returns courses assigned to a specific teacher */
     public List<Course> getCoursesByTeacher(int teacherId) {
         String sql = """
             SELECT c.*, u.name AS teacher_name
@@ -77,7 +58,6 @@ public class CourseDAO {
         return courses;
     }
 
-    /** Returns courses a student is enrolled in */
     public List<Course> getCoursesByStudent(int studentId) {
         String sql = """
             SELECT c.*, u.name AS teacher_name
@@ -98,7 +78,6 @@ public class CourseDAO {
         return courses;
     }
 
-    /** Returns a single course by ID, or null */
     public Course getCourseById(int courseId) {
         String sql = """
             SELECT c.*, u.name AS teacher_name
@@ -116,7 +95,6 @@ public class CourseDAO {
         return null;
     }
 
-    /** Updates a course's title, description, and teacher */
     public boolean updateCourse(Course course) {
         String sql = "UPDATE courses SET title = ?, description = ?, teacher_id = ? WHERE course_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -131,7 +109,6 @@ public class CourseDAO {
         }
     }
 
-    /** Deletes a course (cascades to enrollments, notes, assignments, quizzes) */
     public boolean deleteCourse(int courseId) {
         String sql = "DELETE FROM courses WHERE course_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -143,7 +120,6 @@ public class CourseDAO {
         }
     }
 
-    /** Enrolls a student in a course. Returns false if already enrolled. */
     public boolean enrollStudent(int studentId, int courseId) {
         String sql = "INSERT INTO enrollments (student_id, course_id) VALUES (?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -161,7 +137,6 @@ public class CourseDAO {
         }
     }
 
-    /** Removes a student from a course */
     public boolean unenrollStudent(int studentId, int courseId) {
         String sql = "DELETE FROM enrollments WHERE student_id = ? AND course_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -174,7 +149,6 @@ public class CourseDAO {
         }
     }
 
-    /** Returns true if the student is enrolled in the course */
     public boolean isEnrolled(int studentId, int courseId) {
         String sql = "SELECT COUNT(*) FROM enrollments WHERE student_id = ? AND course_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -187,8 +161,6 @@ public class CourseDAO {
             return false;
         }
     }
-
-    // ---- Private helpers ----
 
     private List<Course> queryCourses(String sql) {
         List<Course> courses = new ArrayList<>();

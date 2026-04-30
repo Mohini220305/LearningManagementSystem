@@ -51,8 +51,19 @@ public class AdminDashboard extends JFrame {
                 new LoginFrame().setVisible(true);
             }
         });
+        JButton changePwdBtn = new JButton("Change Password");
+        changePwdBtn.setBackground(new Color(80, 120, 170));
+        changePwdBtn.setForeground(Color.WHITE);
+        changePwdBtn.setFocusPainted(false);
+        final models.User userRef = user;
+        changePwdBtn.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                new ChangePasswordFrame(userRef, false).setVisible(true);
+            }
+        });
         JPanel logoutPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
         logoutPanel.setOpaque(false);
+        logoutPanel.add(changePwdBtn);
         logoutPanel.add(logoutBtn);
         topPanel.add(logoutPanel, BorderLayout.EAST);
 
@@ -200,16 +211,21 @@ public class AdminDashboard extends JFrame {
 
     private void showAddUserDialog() {
         // simple dialog to add user
-        JTextField nameField = new JTextField();
+        JTextField nameField  = new JTextField();
         JTextField emailField = new JTextField();
-        JTextField passField = new JTextField("pass123");
+        JTextField passField  = new JTextField("pass123");
         JComboBox<String> roleBox = new JComboBox<>(new String[]{"STUDENT", "TEACHER", "ADMIN"});
 
-        JPanel form = new JPanel(new GridLayout(4, 2, 5, 8));
-        form.add(new JLabel("Name:")); form.add(nameField);
-        form.add(new JLabel("Email:")); form.add(emailField);
+        JLabel emailHint = new JLabel("Must end with @lms.com");
+        emailHint.setFont(new Font("Arial", Font.ITALIC, 10));
+        emailHint.setForeground(Color.GRAY);
+
+        JPanel form = new JPanel(new GridLayout(5, 2, 5, 8));
+        form.add(new JLabel("Name:"));     form.add(nameField);
+        form.add(new JLabel("Email:"));    form.add(emailField);
+        form.add(new JLabel(""));          form.add(emailHint);
         form.add(new JLabel("Password:")); form.add(passField);
-        form.add(new JLabel("Role:")); form.add(roleBox);
+        form.add(new JLabel("Role:"));     form.add(roleBox);
 
         int result = JOptionPane.showConfirmDialog(this, form, "Add New User", JOptionPane.OK_CANCEL_OPTION);
         if (result == JOptionPane.OK_OPTION) {
@@ -217,15 +233,21 @@ public class AdminDashboard extends JFrame {
                 JOptionPane.showMessageDialog(this, "Name and email are required!");
                 return;
             }
+            // Phase 3: validate email format
+            if (!UserDAO.isValidEmail(emailField.getText().trim())) {
+                JOptionPane.showMessageDialog(this,
+                    "Invalid email.\nOnly @lms.com emails are accepted.\nExample: mohini@lms.com");
+                return;
+            }
             User newUser = new User();
             newUser.setName(nameField.getText().trim());
             newUser.setEmail(emailField.getText().trim());
-            newUser.setPassword(passField.getText().trim());
+            newUser.setPassword(passField.getText().trim().isEmpty() ? "pass123" : passField.getText().trim());
             newUser.setRole((String) roleBox.getSelectedItem());
 
             boolean success = userDAO.register(newUser);
             if (success) {
-                JOptionPane.showMessageDialog(this, "User added successfully!");
+                JOptionPane.showMessageDialog(this, "User added! They will be prompted to change their password on first login.");
                 loadUsers();
             } else {
                 JOptionPane.showMessageDialog(this, "Failed! Email may already exist.");

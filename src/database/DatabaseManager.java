@@ -2,24 +2,14 @@ package database;
 
 import java.sql.*;
 
-/**
- * DatabaseManager
- * Handles SQLite connection and schema initialization for the LMS.
- * Uses the Singleton pattern — only one connection is active at a time.
- *
- * Usage:
- *   Connection conn = DatabaseManager.getInstance().getConnection();
- */
 public class DatabaseManager {
 
     private static final String DB_URL = "jdbc:sqlite:lms.db";
     private static DatabaseManager instance;
     private Connection connection;
 
-    // Private constructor — use getInstance()
     private DatabaseManager() {
         try {
-            // Load SQLite JDBC driver
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(
@@ -30,8 +20,6 @@ public class DatabaseManager {
 
         try {
             connection = DriverManager.getConnection(DB_URL);
-
-            // Enable foreign key enforcement (off by default in SQLite)
             try (Statement stmt = connection.createStatement()) {
                 stmt.execute("PRAGMA foreign_keys = ON");
             }
@@ -44,7 +32,6 @@ public class DatabaseManager {
         }
     }
 
-    /** Returns the single shared instance */
     public static DatabaseManager getInstance() {
         if (instance == null) {
             instance = new DatabaseManager();
@@ -52,27 +39,25 @@ public class DatabaseManager {
         return instance;
     }
 
-    /** Returns the active Connection */
     public Connection getConnection() {
         return connection;
     }
 
-    /**
-     * Creates all tables if they don't already exist.
-     * Safe to call on every startup.
-     */
     private void initializeSchema() throws SQLException {
         String[] tables = {
 
             // USERS
             """
             CREATE TABLE IF NOT EXISTS users (
-                user_id    INTEGER PRIMARY KEY AUTOINCREMENT,
-                name       TEXT    NOT NULL,
-                email      TEXT    NOT NULL UNIQUE,
-                password   TEXT    NOT NULL,
-                role       TEXT    NOT NULL CHECK (role IN ('ADMIN','TEACHER','STUDENT')),
-                created_at TEXT    DEFAULT (datetime('now'))
+                user_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                name              TEXT    NOT NULL,
+                email             TEXT    NOT NULL UNIQUE,
+                password          TEXT    NOT NULL,
+                role              TEXT    NOT NULL CHECK (role IN ('ADMIN','TEACHER','STUDENT')),
+                is_first_login    INTEGER DEFAULT 1,
+                security_question TEXT    DEFAULT NULL,
+                security_answer   TEXT    DEFAULT NULL,
+                created_at        TEXT    DEFAULT (datetime('now'))
             )
             """,
 
@@ -193,26 +178,47 @@ public class DatabaseManager {
             }
         }
 
+        // Migrate existing databases — add new columns if they don't exist
+        migrateSchema();
+
         // Seed default admin if not present
         seedAdmin();
         System.out.println("[DB] Schema ready.");
     }
 
     /**
-     * Inserts a default Admin account on first run.
-     * Email: admin@lms.com | Password: admin123
+     * Adds new Phase 3 columns to existing databases safely.
+     * ALTER TABLE ADD COLUMN is ignored if the column already exists via try/catch.
      */
+    private void migrateSchema() {
+        String[] migrations = {
+            "ALTER TABLE users ADD COLUMN is_first_login    INTEGER DEFAULT 1",
+            "ALTER TABLE users ADD COLUMN security_question TEXT    DEFAULT NULL",
+            "ALTER TABLE users ADD COLUMN security_answer   TEXT    DEFAULT NULL",
+            "ALTER TABLE submissions ADD COLUMN file_path   TEXT    DEFAULT NULL",
+            "ALTER TABLE submissions ADD COLUMN file_name   TEXT    DEFAULT NULL"
+        };
+        for (String sql : migrations) {
+            try (Statement stmt = connection.createStatement()) {
+                stmt.execute(sql);
+            } catch (SQLException e) {
+                // Column already exists — safe to ignore
+            }
+        }
+    }
+
     private void seedAdmin() throws SQLException {
         String check = "SELECT COUNT(*) FROM users WHERE role = 'ADMIN'";
         try (Statement stmt = connection.createStatement();
              ResultSet rs = stmt.executeQuery(check)) {
             if (rs.getInt(1) == 0) {
-                String insert = "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)";
+                String insert = "INSERT INTO users (name, email, password, role, is_first_login) VALUES (?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = connection.prepareStatement(insert)) {
                     ps.setString(1, "Administrator");
                     ps.setString(2, "admin@lms.com");
-                    ps.setString(3, "admin123");   // TODO: hash before storing
+                    ps.setString(3, "admin123");
                     ps.setString(4, "ADMIN");
+                    ps.setInt(5, 0); // admin doesn't need to change password
                     ps.executeUpdate();
                     System.out.println("[DB] Default admin created: admin@lms.com / admin123");
                 }
@@ -220,7 +226,6 @@ public class DatabaseManager {
         }
     }
 
-    /** Closes the database connection gracefully */
     public void close() {
         try {
             if (connection != null && !connection.isClosed()) {

@@ -14,8 +14,6 @@ public class QuizDAO {
 
     public QuizDAO() { this.conn = DatabaseManager.getInstance().getConnection(); }
 
-    // ── Quiz CRUD ─────────────────────────────────────────────
-
     public int createQuiz(Quiz quiz) {
         String sql = "INSERT INTO quizzes (course_id, title, total_marks) VALUES (?,?,?)";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -81,8 +79,6 @@ public class QuizDAO {
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
-    // ── Attempts ──────────────────────────────────────────────
-
     public boolean saveAttempt(int quizId, int studentId, int score) {
         String sql = "INSERT OR REPLACE INTO quiz_attempts (quiz_id, student_id, score) VALUES (?,?,?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -140,8 +136,6 @@ public class QuizDAO {
         } catch (SQLException e) { e.printStackTrace(); }
         return list;
     }
-
-    // ── Helpers ───────────────────────────────────────────────
 
     private List<Quiz> queryQuizzes(String sql, int param) {
         List<Quiz> list = new ArrayList<>();

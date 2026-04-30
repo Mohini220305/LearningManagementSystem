@@ -13,8 +13,6 @@ public class AssignmentDAO {
 
     public AssignmentDAO() { this.conn = DatabaseManager.getInstance().getConnection(); }
 
-    // ── Assignments ───────────────────────────────────────────
-
     public boolean createAssignment(Assignment a) {
         String sql = "INSERT INTO assignments (course_id, title, description, due_date, max_marks) VALUES (?,?,?,?,?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -62,14 +60,14 @@ public class AssignmentDAO {
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
-    // ── Submissions ───────────────────────────────────────────
-
     public boolean submitAssignment(Submission s) {
-        String sql = "INSERT OR REPLACE INTO submissions (assignment_id, student_id, content) VALUES (?,?,?)";
+        String sql = "INSERT OR REPLACE INTO submissions (assignment_id, student_id, content, file_path, file_name) VALUES (?,?,?,?,?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, s.getAssignmentId());
             ps.setInt(2, s.getStudentId());
             ps.setString(3, s.getContent());
+            ps.setString(4, s.getFilePath());
+            ps.setString(5, s.getFileName());
             ps.executeUpdate();
             return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
@@ -170,6 +168,8 @@ public class AssignmentDAO {
         int marks = rs.getInt("marks_obtained");
         s.setMarksObtained(rs.wasNull() ? -1 : marks);
         s.setSubmittedAt(rs.getString("submitted_at"));
+        try { s.setFilePath(rs.getString("file_path")); } catch (SQLException e) {}
+        try { s.setFileName(rs.getString("file_name")); } catch (SQLException e) {}
         return s;
     }
 }
